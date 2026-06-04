@@ -1,0 +1,1559 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Staff Support Panel</title>
+<style>
+*, *::before, *::after {
+    margin: 0; padding: 0; box-sizing: border-box;
+    font-family: 'Segoe UI', sans-serif;
+}
+body {
+    background: #f1f5f9;
+    display: flex;
+    height: 100vh;
+    overflow: hidden;
+}
+
+/* ── LEFT: ticket list ── */
+.ticket-list {
+    width: 320px; min-width: 260px;
+    background: #1e293b; color: white;
+    display: flex; flex-direction: column; overflow: hidden;
+}
+.ticket-list-header {
+    padding: 18px 20px; background: #0f172a;
+    font-size: 16px; font-weight: 700;
+    display: flex; justify-content: space-between; align-items: center;
+    flex-shrink: 0;
+}
+.ticket-list-header .badge {
+    background: #ef4444; font-size: 11px;
+    padding: 3px 8px; border-radius: 20px; font-weight: 700;
+}
+.ticket-scroll { flex: 1; overflow-y: auto; padding: 10px; }
+.ticket-item {
+    padding: 14px; border-radius: 10px; margin-bottom: 8px;
+    cursor: pointer; background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.07); transition: 0.2s;
+}
+.ticket-item:hover, .ticket-item.active {
+    background: rgba(59,130,246,0.2);
+    border-color: rgba(59,130,246,0.4);
+}
+.ticket-item .t-order   { font-size: 14px; font-weight: 700; color: #facc15; }
+.ticket-item .t-customer{ font-size: 12px; color: #94a3b8; margin-top: 4px; }
+.ticket-item .t-issue   { font-size: 12px; color: #cbd5e1; margin-top: 4px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ticket-item .t-time    { font-size: 11px; color: #64748b; margin-top: 6px; }
+.no-tickets { padding: 30px 20px; text-align: center; color: #64748b; font-size: 14px; }
+
+/* ── RIGHT: chat area ── */
+.chat-panel { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+.chat-panel-header {
+    padding: 16px 22px; background: #0f172a; color: white;
+    display: flex; justify-content: space-between; align-items: center; flex-shrink: 0;
+}
+.chat-panel-header h2 { font-size: 16px; font-weight: 700; }
+.chat-panel-header .meta { font-size: 12px; color: #94a3b8; margin-top: 3px; }
+.ws-indicator { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #94a3b8; }
+.ws-dot { width: 8px; height: 8px; border-radius: 50%; background: #ef4444; }
+.ws-dot.connected { background: #22c55e; }
+
+.ticket-info-bar {
+    padding: 10px 22px; background: #f8fafc;
+    border-bottom: 1px solid #e2e8f0;
+    display: flex; gap: 20px; flex-wrap: wrap; flex-shrink: 0;
+}
+.ticket-info-bar.hidden { display: none; }
+.info-chip { font-size: 12px; color: #475569; }
+.info-chip b { color: #0f172a; }
+
+.chat-messages {
+    flex: 1; overflow-y: auto; padding: 20px;
+    display: flex; flex-direction: column; gap: 10px; background: #f1f5f9;
+}
+.placeholder-msg { margin: auto; text-align: center; color: #94a3b8; }
+.placeholder-msg .icon { font-size: 48px; margin-bottom: 12px; }
+.placeholder-msg p { font-size: 14px; }
+
+.msg {
+    padding: 10px 14px; border-radius: 12px;
+    max-width: 75%; font-size: 13.5px; line-height: 1.5; word-break: break-word;
+}
+.msg.customer {
+    background: white; color: #1e293b;
+    border: 1px solid #e2e8f0; align-self: flex-start;
+}
+.msg.staff { background: #0284c7; color: white; align-self: flex-end; }
+.msg .sender-label {
+    font-size: 10px; font-weight: 700; opacity: 0.65;
+    margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.5px;
+}
+
+.chat-footer {
+    padding: 14px 20px; border-top: 1px solid #e2e8f0;
+    background: white; display: flex; gap: 10px; align-items: center; flex-shrink: 0;
+}
+.chat-footer input {
+    flex: 1; padding: 11px 14px;
+    border: 1px solid #cbd5e1; border-radius: 8px;
+    font-size: 14px; outline: none; color: #0f172a;
+    background: #f8fafc; transition: 0.2s;
+}
+.chat-footer input:focus {
+    border-color: #0284c7; background: white;
+    box-shadow: 0 0 0 3px rgba(2,132,199,0.12);
+}
+.chat-footer input:disabled { background: #f1f5f9; cursor: not-allowed; color: #94a3b8; }
+.chat-footer button {
+    padding: 11px 20px; background: #0284c7; color: white;
+    border: none; border-radius: 8px; font-weight: 700;
+    font-size: 14px; cursor: pointer; transition: 0.2s; white-space: nowrap;
+}
+.chat-footer button:hover  { background: #0369a1; }
+.chat-footer button:disabled { background: #94a3b8; cursor: not-allowed; }
+
+.resolve-btn {
+    padding: 8px 16px; background: #22c55e; color: white;
+    border: none; border-radius: 8px; font-size: 13px; font-weight: 700;
+    cursor: pointer; transition: 0.2s;
+}
+.resolve-btn:hover { background: #16a34a; }
+
+.ticket-actions{
+    padding:12px 20px;
+    background:white;
+    border-top:1px solid #e2e8f0;
+
+    display:flex;
+    gap:10px;
+    flex-wrap:wrap;
+}
+
+.action-btn{
+    border:none;
+    padding:10px 16px;
+    border-radius:8px;
+    color:white;
+    font-weight:700;
+    cursor:pointer;
+    transition:0.2s;
+}
+
+.action-btn:hover{
+    transform:translateY(-1px);
+}
+
+.refund{
+    background:#16a34a;
+}
+
+.reassign{
+    background:#0284c7;
+}
+
+.cancel{
+    background:#dc2626;
+}
+
+.resolve{
+    background:#7c3aed;
+}
+.ticket-priority{
+
+display:inline-block;
+
+margin-top:8px;
+
+padding:4px 10px;
+
+border-radius:20px;
+
+font-size:11px;
+
+font-weight:700;
+
+background:#16a34a;
+
+color:white;
+}
+</style>
+</head>
+<body>
+
+<!-- ── LEFT PANE ── -->
+<div class="ticket-list">
+    <div class="ticket-list-header">
+        <span>🚨 Open Tickets</span>
+        <span class="badge" id="ticketCount">0</span>
+    </div>
+    <div class="ticket-scroll" id="ticketScroll">
+        <div class="no-tickets" id="noTickets">Loading tickets...</div>
+    </div>
+</div>
+
+<!-- ── RIGHT PANE ── -->
+<div class="chat-panel">
+    <div class="chat-panel-header">
+        <div>
+            <h2 id="chatTitle">Staff Support</h2>
+            <div class="meta" id="chatMeta">Select a ticket to start chatting</div>
+        </div>
+        <div style="display:flex; align-items:center; gap:10px;">
+            <button class="resolve-btn" id="resolveBtn" onclick="resolveTicket()" style="display:none;">
+                ✅ Resolve
+            </button>
+            <div class="ws-indicator">
+                <div class="ws-dot" id="wsDot"></div>
+                <span id="wsLabel">Connecting...</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="ticket-info-bar hidden" id="ticketInfoBar">
+        <span class="info-chip"><b>Order:</b>        <span id="infoOrder">--</span></span>
+        <span class="info-chip"><b>Customer:</b>     <span id="infoCustomer">--</span></span>
+        <span class="info-chip"><b>Phone:</b>        <span id="infoPhone">--</span></span>
+        <span class="info-chip"><b>Issue:</b>        <span id="infoIssue">--</span></span>
+        <span class="info-chip"><b>Delivery Boy:</b> <span id="infoDelivery">--</span></span>
+        <span class="info-chip">
+
+<b>Status:</b>
+
+<select id="ticketStatus"
+
+onchange="updateTicketStatus()"
+
+style="
+padding:6px 10px;
+border-radius:8px;
+border:1px solid #cbd5e1;
+font-size:12px;
+font-weight:600;
+">
+
+<option value="OPEN">OPEN</option>
+
+<option value="IN PROGRESS">IN PROGRESS</option>
+
+<option value="RESOLVED">RESOLVED</option>
+
+<option value="CLOSED">CLOSED</option>
+
+</select>
+
+</span>
+    </div>
+
+    <div class="chat-messages" id="chatMessages">
+        <div class="placeholder-msg">
+            <div class="icon">💬</div>
+            <p>Select a ticket from the left to begin</p>
+        </div>
+    </div>
+    
+    
+    <div class="ticket-actions" id="ticketActions" style="display:none;">
+
+<button class="action-btn reassign"
+
+onclick="askCorrectAddress()">
+
+📍 Ask Correct Address
+
+</button>
+
+<button class="action-btn refund"
+
+onclick="updateDeliveryAddress()">
+
+✅ Update Address
+
+</button>
+
+<button class="action-btn resolve"
+
+onclick="redeliverOrder()">
+
+🚚 Re-Deliver Order
+
+</button>
+
+<button class="action-btn resolve"
+
+onclick="openReplacementForm()"
+
+style="
+background:#7c3aed;
+">
+
+🔁 Send Replacement
+
+</button>
+
+</div>
+
+<div id="redeliveryForm"
+
+style="
+display:none;
+background:white;
+padding:20px;
+border-top:1px solid #e2e8f0;
+">
+
+<h3 style="
+margin-bottom:18px;
+font-size:20px;
+color:#0f172a;
+">
+
+🚚 Re-Delivery Assignment
+
+</h3>
+
+<div style="
+display:grid;
+grid-template-columns:1fr 1fr;
+gap:14px;
+">
+
+<div>
+
+<label style="
+font-size:13px;
+font-weight:700;
+">
+
+Order ID
+
+</label>
+
+<input
+
+type="text"
+
+id="reDeliveryOrderId"
+
+readonly
+
+style="
+width:100%;
+padding:12px;
+margin-top:6px;
+border-radius:10px;
+border:1px solid #cbd5e1;
+background:#f8fafc;
+"
+>
+
+</div>
+
+<div>
+
+<label style="
+font-size:13px;
+font-weight:700;
+">
+
+Delivery Boy
+
+</label>
+
+<select
+
+id="reDeliveryBoy"
+
+style="
+width:100%;
+padding:12px;
+margin-top:6px;
+border-radius:10px;
+border:1px solid #cbd5e1;
+"
+>
+
+
+
+</select>
+
+</div>
+
+</div>
+
+<div style="margin-top:18px;">
+
+<label style="
+font-size:13px;
+font-weight:700;
+">
+
+Updated Address
+
+</label>
+
+<textarea
+
+id="reDeliveryAddress"
+
+readonly
+
+style="
+width:100%;
+height:120px;
+padding:14px;
+margin-top:6px;
+border-radius:10px;
+border:1px solid #cbd5e1;
+background:#f8fafc;
+resize:none;
+"
+></textarea>
+
+</div>
+
+<div style="
+display:flex;
+justify-content:flex-end;
+gap:10px;
+margin-top:18px;
+">
+
+<button
+
+onclick="closeReDeliveryForm()"
+
+style="
+padding:10px 18px;
+border:none;
+background:#e2e8f0;
+border-radius:10px;
+font-weight:700;
+cursor:pointer;
+">
+
+Cancel
+
+</button>
+
+<button
+
+onclick="assignRedeliveryBoy()"
+
+style="
+padding:10px 18px;
+border:none;
+background:#16a34a;
+color:white;
+border-radius:10px;
+font-weight:700;
+cursor:pointer;
+">
+
+✅ Assign Delivery
+
+</button>
+
+</div>
+
+</div>
+
+
+   
+
+    <div class="chat-footer">
+        <input type="text" id="staffMsg" placeholder="Select a ticket first..." disabled
+               onkeypress="if(event.key==='Enter') sendStaffReply()">
+        <button id="sendBtn" onclick="sendStaffReply()" disabled>Send</button>
+    </div>
+</div>
+
+<script>
+// ── State ──────────────────────────────────────────────────────────────────
+let activeOrderId  = "";
+let activeTicketId = "";
+let socket         = null;
+let allTickets     = [];
+
+// ── FIX 1: connect as STAFF by passing role=STAFF in the WS URL ───────────
+function connectSocket() {
+    const proto = location.protocol === "https:" ? "wss:" : "ws:";
+    // role=STAFF tells the server this session receives ALL orders
+    const url   = proto + "//" + location.host + "/billing_system/supportChat?role=STAFF";
+    socket = new WebSocket(url);
+
+    socket.onopen = () => {
+        document.getElementById("wsDot").classList.add("connected");
+        document.getElementById("wsLabel").textContent = "Connected";
+        console.log("[STAFF WS] connected");
+    };
+
+    socket.onclose = () => {
+        document.getElementById("wsDot").classList.remove("connected");
+        document.getElementById("wsLabel").textContent = "Reconnecting...";
+        console.warn("[STAFF WS] closed – retrying in 3s");
+        setTimeout(connectSocket, 3000);
+    };
+
+    socket.onerror = (e) => console.error("[STAFF WS] error", e);
+
+    socket.onmessage = (event) => {
+        try {
+            const data = JSON.parse(event.data);
+            console.log("[STAFF WS] received", data);
+
+            // Only render customer messages that match the currently open ticket
+            if (data.sender === "CUSTOMER"
+                    && String(data.order_id) === String(activeOrderId)) {
+                appendMsg("customer", data.message, "Customer");
+            }
+
+            // Refresh ticket count in case a brand-new ticket arrived
+            // (new tickets come via TicketManagerServlet, so we rely on the poller)
+        } catch (err) {
+            console.error("[STAFF WS] parse error", err);
+        }
+    };
+}
+
+// ── Ticket list: load + poll every 15 s ───────────────────────────────────
+function loadTickets() {
+    fetch("GetOpenTicketsServlet")
+        .then(r => r.json())
+        .then(tickets => {
+            allTickets = tickets;
+            renderTicketList(tickets);
+        })
+        .catch(err => console.error("loadTickets error:", err));
+}
+
+// ── FIX 2: store ticket data in a JS object keyed by id, NOT in onclick ──
+//    This avoids the single-quote XSS / JS-injection risk entirely.
+const ticketDataMap = {};
+
+function renderTicketList(tickets) {
+    const scroll = document.getElementById("ticketScroll");
+    document.getElementById("ticketCount").textContent = tickets.length;
+
+    if (!tickets || tickets.length === 0) {
+        scroll.innerHTML = '<div class="no-tickets">✅ No open tickets</div>';
+        return;
+    }
+
+    // Cache data safely
+    tickets.forEach(t => { ticketDataMap[t.id] = t; });
+
+    let html = "";
+    tickets.forEach(t => {
+        const active = (String(t.bill_id) === String(activeOrderId)) ? " active" : "";
+        // FIX: use data-id attribute — NO raw values in onclick string
+        html += `
+        <div class="ticket-item${active}" data-id="${escHtml(String(t.id))}">
+            <div class="t-order">🚨 Ticket #${escHtml(String(t.id))} &nbsp;·&nbsp; Order #${escHtml(String(t.bill_id))}</div>
+            <div class="t-customer">👤 ${escHtml(t.customer_name)} &nbsp;·&nbsp; 📞 ${escHtml(t.customer_phone)}</div>
+            <div class="t-issue">
+
+            ${escHtml(t.issue_type)}
+
+            </div>
+
+            <div class="ticket-priority">
+
+            ${escHtml(t.priority || 'LOW')}
+
+            </div>
+            <div class="t-time">${escHtml(t.created_at || "")}</div>
+        </div>`;
+    });
+
+    scroll.innerHTML = html;
+
+    // Attach click listeners after rendering
+    scroll.querySelectorAll(".ticket-item[data-id]").forEach(el => {
+        el.addEventListener("click", () => {
+            const tid = el.getAttribute("data-id");
+            const t   = ticketDataMap[tid];
+            if (t) selectTicket(t);
+        });
+    });
+}
+
+function startTicketPoller() {
+    loadTickets();
+    setInterval(loadTickets, 15000);
+}
+
+// ── Select a ticket ───────────────────────────────────────────────────────
+function selectTicket(t) {
+    activeOrderId  = String(t.bill_id);
+    activeTicketId = String(t.id);
+
+    // Highlight active ticket
+    document.querySelectorAll(".ticket-item").forEach(el => el.classList.remove("active"));
+    const el = document.querySelector(`.ticket-item[data-id="${escHtml(String(t.id))}"]`);
+    if (el) el.classList.add("active");
+
+    // Header
+    document.getElementById("chatTitle").textContent =
+        "Order #" + t.bill_id + " — " + t.customer_name;
+    document.getElementById("chatMeta").textContent  = "Issue: " + t.issue_type;
+
+    // Info bar
+   // Info bar
+document.getElementById("ticketInfoBar")
+    .classList.remove("hidden");
+    
+document.getElementById(
+		"ticketActions"
+		).style.display = "flex";
+
+document.getElementById("infoOrder").textContent =
+    "#" + t.bill_id;
+
+document.getElementById("infoCustomer").textContent =
+    t.customer_name
+    ? t.customer_name
+    : "Unknown Customer";
+
+document.getElementById("infoPhone").textContent =
+    t.customer_phone
+    ? t.customer_phone
+    : "N/A";
+
+document.getElementById("infoIssue").textContent =
+    t.issue_type || "N/A";
+
+document.getElementById("infoDelivery").textContent =
+    t.delivery_boy_name
+    ? t.delivery_boy_name + " (" + t.delivery_boy_phone + ")"
+    : "Not Assigned";
+    // Resolve button
+   document.getElementById("resolveBtn").style.display = "none";
+
+    // Enable input
+    const inp = document.getElementById("staffMsg");
+    inp.disabled    = false;
+    inp.placeholder = "Reply to " + t.customer_name + "...";
+    inp.focus();
+    document.getElementById("sendBtn").disabled = false;
+
+    // Load message history
+    loadTicketMessages(t.id, t.bill_id);
+}
+
+// ── FIX 3: load persisted messages from DB via servlet ───────────────────
+function loadTicketMessages(ticketId, billId) {
+    const area = document.getElementById("chatMessages");
+    area.innerHTML = '<div class="placeholder-msg"><div class="icon" style="font-size:24px">⏳</div><p>Loading messages...</p></div>';
+
+    fetch("GetTicketMessagesServlet?ticket_id=" + encodeURIComponent(ticketId))
+        .then(r => r.json())
+        .then(messages => {
+            area.innerHTML = "";
+            if (!messages || messages.length === 0) {
+                appendMsg("customer", "🎫 Ticket opened. No messages yet.", "System");
+            } else {
+                messages.forEach(m => {
+                    const type  = m.sender === "STAFF" ? "staff"    : "customer";
+                    const label = m.sender === "STAFF" ? "Staff (You)" : "Customer";
+                    appendMsg(type, m.message, label);
+                });
+            }
+        })
+        .catch(() => {
+            area.innerHTML = "";
+            appendMsg("customer", "🎫 Ticket opened. Chat with the customer below.", "System");
+        });
+}
+
+// ── Send reply via WebSocket ──────────────────────────────────────────────
+function sendStaffReply() {
+    if (!activeOrderId)  { alert("Please select a ticket first!"); return; }
+
+    const input = document.getElementById("staffMsg");
+    const msg   = input.value.trim();
+    if (!msg) return;
+
+    if (!socket || socket.readyState !== WebSocket.OPEN) {
+        alert("WebSocket not connected. Please wait…");
+        return;
+    }
+
+    const payload = {
+        order_id  : activeOrderId,
+        sender    : "STAFF",
+        message   : msg,
+        ticket_id : activeTicketId
+    };
+
+    console.log("[STAFF WS] sending", payload);
+    socket.send(JSON.stringify(payload));
+
+    // Show immediately in UI (echo from server will be ignored via dedup if needed)
+    appendMsg("staff", msg, "Staff (You)");
+    input.value = "";
+    input.focus();
+}
+
+// ── Resolve ticket ────────────────────────────────────────────────────────
+function resolveTicket(){
+
+    if(!activeTicketId) return;
+
+    if(!confirm(
+        "Mark ticket as resolved?"
+    )) return;
+
+    fetch("UpdateTicketServlet",{
+
+        method:"POST",
+
+        headers:{
+            "Content-Type":
+            "application/x-www-form-urlencoded"
+        },
+
+        body:
+        "ticket_type=support"+
+        "&ticket_id="+activeTicketId+
+        "&response=Resolved"
+
+    })
+    .then(r=>r.text())
+    .then(res=>{
+
+        sendSystemMessage(
+            "✅ Ticket resolved by support"
+        );
+
+        document
+            .getElementById("resolveBtn")
+            .style.display = "none";
+
+        document
+            .getElementById("staffMsg")
+            .disabled = true;
+
+        document
+            .getElementById("sendBtn")
+            .disabled = true;
+
+        loadTickets();
+
+    });
+}
+function sendSystemMessage(message){
+
+    // SHOW IN STAFF UI
+    appendMsg(
+        "staff",
+        message,
+        "System"
+    );
+
+    // FIRST SAVE TO DB
+    fetch("SaveTicketMessageServlet",{
+
+        method:"POST",
+
+        headers:{
+            "Content-Type":
+            "application/x-www-form-urlencoded"
+        },
+
+        body:
+        "ticket_id="+activeTicketId+
+        "&sender=SYSTEM"+
+        "&message="+encodeURIComponent(message)
+
+    })
+    .then(()=>{
+
+        // THEN SEND REALTIME WS
+        if(
+            socket &&
+            socket.readyState === WebSocket.OPEN
+        ){
+
+            socket.send(JSON.stringify({
+
+                order_id : activeOrderId,
+
+                sender   : "SYSTEM",
+
+                message  : message,
+
+                ticket_id: activeTicketId
+
+            }));
+        }
+    });
+}
+// ── UI helpers ─────────────────────────────────────────────────────────────
+function appendMsg(type, text, label) {
+    const area = document.getElementById("chatMessages");
+    const ph   = area.querySelector(".placeholder-msg");
+    if (ph) ph.remove();
+
+    const div = document.createElement("div");
+    div.className = "msg " + type;
+    // Use textContent for safety; label is internal so escHtml is enough
+    const labelEl = document.createElement("div");
+    labelEl.className   = "sender-label";
+    labelEl.textContent = label;
+    const textEl = document.createElement("div");
+    textEl.textContent  = text;
+    div.appendChild(labelEl);
+    div.appendChild(textEl);
+
+    area.appendChild(div);
+    area.scrollTop = area.scrollHeight;
+}
+
+function escHtml(str) {
+    if (!str) return "";
+    return String(str)
+        .replace(/&/g,  "&amp;")
+        .replace(/</g,  "&lt;")
+        .replace(/>/g,  "&gt;")
+        .replace(/"/g,  "&quot;")
+        .replace(/'/g,  "&#x27;");
+}
+
+// ── Boot ───────────────────────────────────────────────────────────────────
+connectSocket();
+startTicketPoller();
+
+// Auto-select ticket if page was opened with ?order_id=NNN from staffDashboard
+(function autoSelectFromURL() {
+    const params  = new URLSearchParams(location.search);
+    const orderId = params.get("order_id");
+    if (!orderId) return;
+    // Wait for first ticket load then select matching ticket
+    const interval = setInterval(() => {
+        const match = allTickets.find(t => String(t.bill_id) === String(orderId));
+        if (match) {
+            selectTicket(match);
+            clearInterval(interval);
+        }
+    }, 500);
+    // Give up after 10 s
+    setTimeout(() => clearInterval(interval), 10000);
+})();
+function updateTicketStatus(){
+
+	if(!activeTicketId){
+	return;
+	}
+
+	const status =
+
+	document.getElementById(
+	"ticketStatus"
+	).value;
+
+	fetch(
+
+	"UpdateTicketStatusServlet",
+
+	{
+
+	method:"POST",
+
+	headers:{
+	"Content-Type":
+	"application/x-www-form-urlencoded"
+	},
+
+	body:
+
+	"ticket_id="
+	+ encodeURIComponent(activeTicketId)
+
+	+
+
+	"&status="
+	+ encodeURIComponent(status)
+
+	})
+
+	.then(r=>r.text())
+
+	.then(data=>{
+
+	console.log(data);
+
+	sendSystemMessage(
+
+	"📢 Ticket status updated to: "
+	+ status
+
+	);
+
+	});
+	}
+	
+function askCorrectAddress(){
+
+	sendSystemMessage(
+
+	"📍 Please share your correct delivery address."
+
+	);
+	}
+	
+
+
+	
+function updateDeliveryAddress(){
+
+	document.getElementById(
+	"addressModal"
+	).style.display = "flex";
+
+	document.getElementById(
+	"newDeliveryAddress"
+	).value = "";
+	}
+
+	function closeAddressModal(){
+
+	document.getElementById(
+	"addressModal"
+	).style.display = "none";
+	}
+
+	function submitUpdatedAddress(){
+
+	const newAddress =
+
+	document.getElementById(
+	"newDeliveryAddress"
+	).value.trim();
+
+	if(!newAddress){
+
+	alert(
+	"Please enter address"
+	);
+
+	return;
+	}
+
+	fetch(
+
+	"updateAddress",
+
+	{
+
+	method:"POST",
+
+	headers:{
+	"Content-Type":
+	"application/x-www-form-urlencoded"
+	},
+
+	body:
+
+	"bill_id="
+	+ encodeURIComponent(activeOrderId)
+
+	+
+
+	"&address="
+	+ encodeURIComponent(newAddress)
+	})
+
+	.then(r=>r.text())
+
+	.then(data=>{
+
+	if(data === "SUCCESS"){
+
+	closeAddressModal();
+
+	sendSystemMessage(
+
+	"✅ Delivery address updated successfully."
+
+	);
+
+	}else{
+
+	alert(
+	"Address update failed"
+	);
+	}
+	});
+	}
+	
+	
+	function redeliverOrder(){
+
+	document.getElementById(
+	"redeliveryForm"
+	).style.display = "block";
+
+	/* ORDER ID */
+
+	document.getElementById(
+	"reDeliveryOrderId"
+	).value =
+	activeOrderId;
+
+	/* UPDATED ADDRESS */
+
+	fetch(
+
+	"GetUpdatedAddressServlet?bill_id="
+	+ activeOrderId
+
+	)
+
+	.then(r=>r.text())
+
+	.then(address=>{
+
+	document.getElementById(
+	"reDeliveryAddress"
+	).value =
+	address;
+	});
+
+	/* DELIVERY BOYS */
+
+	fetch(
+	"GetOnlineDeliveryBoysServlet"
+	)
+
+	.then(r=>r.json())
+
+	.then(boys=>{
+
+	const select =
+
+	document.getElementById(
+	"reDeliveryBoy"
+	);
+
+	select.innerHTML = "";
+
+	/* LOOP */
+
+	boys.forEach(b=>{
+
+	/* ONLINE */
+
+	if(b.status === "ONLINE"){
+
+	select.innerHTML +=
+
+	'<option value="'+b.id+'">' +
+
+	'🟢 ' + b.name +
+
+	'</option>';
+
+	}
+
+	/* OFFLINE */
+
+	else{
+
+	select.innerHTML +=
+
+	'<option disabled>' +
+
+	'🔴 ' + b.name +
+
+	' (Offline)' +
+
+	'</option>';
+	}
+	});
+	});
+	}
+	
+	
+	
+	function assignRedeliveryBoy(){
+
+	const deliveryBoyId =
+
+	document.getElementById(
+	"reDeliveryBoy"
+	).value;
+
+	fetch(
+
+	"AssignRedeliveryServlet",
+
+	{
+
+	method:"POST",
+
+	headers:{
+	"Content-Type":
+	"application/x-www-form-urlencoded"
+	},
+
+	body:
+
+	"bill_id="
+	+ encodeURIComponent(activeOrderId)
+
+	+
+
+	"&ticket_id="
+	+ encodeURIComponent(activeTicketId)
+
+	+
+
+	"&delivery_boy_id="
+	+ encodeURIComponent(deliveryBoyId)
+	})
+
+	.then(r=>r.text())
+
+	.then(data=>{
+
+	console.log(data);
+
+	if(data === "SUCCESS"){
+
+	alert(
+	"Delivery Assigned Successfully"
+	);
+
+	closeReDeliveryForm();
+
+	sendSystemMessage(
+
+	"🚚 Order assigned for re-delivery."
+	);
+
+	document.getElementById(
+	"ticketStatus"
+	).value =
+	"IN PROGRESS";
+
+	}else{
+
+	alert(
+	"Assignment failed"
+	);
+	}
+	});
+	}
+
+	function closeReDeliveryForm(){
+
+	document.getElementById(
+	"redeliveryForm"
+	).style.display = "none";
+	}
+	
+	
+	function openReplacementForm(){
+
+	document.getElementById(
+	"replacementForm"
+	).style.display =
+	"flex";
+
+	/* BILL ID */
+
+	document.getElementById(
+	"replacementBillId"
+	).value =
+	activeOrderId;
+
+	/* TICKET ID */
+
+	document.getElementById(
+	"replacementTicketId"
+	).value =
+	activeTicketId;
+
+	/* FETCH ORDER ITEMS */
+
+	fetch(
+
+	"GetBillItemsServlet?bill_id="
+
+	+ activeOrderId
+
+	)
+
+	.then(r=>r.text())
+
+	.then(data=>{
+
+	document.getElementById(
+	"originalOrderItems"
+	).innerHTML =
+	data;
+	});
+
+	/* FETCH DELIVERY BOYS */
+
+	fetch(
+	"GetOnlineDeliveryBoysServlet"
+	)
+
+	.then(r=>r.json())
+
+	.then(boys=>{
+
+	const select =
+
+	document.getElementById(
+	"replacementDeliveryBoy"
+	);
+
+	select.innerHTML = "";
+
+	boys.forEach(b=>{
+
+	/* ONLINE */
+
+	if(b.status === "ONLINE"){
+
+	select.innerHTML +=
+
+	'<option value="'+b.id+'">' +
+
+	'🟢 ' + b.name +
+
+	'</option>';
+
+	}
+
+	/* OFFLINE */
+
+	else{
+
+	select.innerHTML +=
+
+	'<option disabled>' +
+
+	'🔴 ' + b.name +
+
+	' (Offline)' +
+
+	'</option>';
+	}
+	});
+	});
+	}
+	
+
+
+</script>
+
+<div id="addressModal"
+
+style="
+display:none;
+position:fixed;
+top:0;
+left:0;
+width:100%;
+height:100%;
+background:rgba(0,0,0,0.45);
+z-index:99999;
+justify-content:center;
+align-items:center;
+">
+
+<div
+
+style="
+width:420px;
+background:white;
+border-radius:16px;
+padding:24px;
+box-shadow:0 15px 40px rgba(0,0,0,0.25);
+">
+
+<h2 style="
+font-size:20px;
+margin-bottom:18px;
+color:#0f172a;
+">
+
+📍 Update Delivery Address
+
+</h2>
+
+<textarea
+
+id="newDeliveryAddress"
+
+placeholder="Enter corrected delivery address"
+
+style="
+width:100%;
+height:130px;
+padding:14px;
+border:1px solid #cbd5e1;
+border-radius:12px;
+outline:none;
+font-size:14px;
+resize:none;
+"
+></textarea>
+
+<div style="
+display:flex;
+justify-content:flex-end;
+gap:10px;
+margin-top:20px;
+">
+
+<button
+
+onclick="closeAddressModal()"
+
+style="
+padding:10px 18px;
+border:none;
+background:#e2e8f0;
+border-radius:10px;
+font-weight:700;
+cursor:pointer;
+">
+
+Cancel
+
+</button>
+
+<button
+
+onclick="submitUpdatedAddress()"
+
+style="
+padding:10px 18px;
+border:none;
+background:#16a34a;
+color:white;
+border-radius:10px;
+font-weight:700;
+cursor:pointer;
+">
+
+✅ Update Address
+
+</button>
+
+</div>
+
+</div>
+
+</div>
+
+
+<div id="replacementForm"
+
+style="
+display:none;
+position:fixed;
+top:0;
+left:0;
+width:100%;
+height:100%;
+background:rgba(0,0,0,0.55);
+justify-content:center;
+align-items:center;
+z-index:99999;
+">
+
+<div style="
+width:95%;
+max-width:550px;
+background:white;
+padding:25px;
+border-radius:18px;
+">
+
+<h2 style="
+margin-bottom:20px;
+color:#7c3aed;
+">
+
+🔁 Replacement Request
+
+</h2>
+
+<form
+action="CreateReplacementServlet"
+method="post">
+
+<input
+type="hidden"
+name="bill_id"
+id="replacementBillId">
+
+<input
+type="hidden"
+name="ticket_id"
+id="replacementTicketId">
+
+<!-- ORDER ITEMS -->
+
+<div style="
+margin-bottom:18px;
+">
+
+<div style="
+font-weight:bold;
+margin-bottom:10px;
+color:#0f172a;
+">
+
+📦 Original Order Items
+
+</div>
+
+<div
+id="originalOrderItems"
+
+style="
+max-height:150px;
+overflow:auto;
+padding:10px;
+background:#f8fafc;
+border:1px solid #cbd5e1;
+border-radius:10px;
+">
+
+Loading...
+
+</div>
+
+</div>
+
+<!-- WRONG ITEM -->
+
+<label style="font-weight:600;">
+Wrong Item Received
+</label>
+
+<input
+type="text"
+name="wrong_item"
+required
+
+placeholder="Example: Mango"
+
+style="
+width:100%;
+padding:12px;
+margin-top:6px;
+margin-bottom:16px;
+border:1px solid #cbd5e1;
+border-radius:10px;
+outline:none;
+">
+
+<!-- CORRECT ITEM -->
+
+<label style="font-weight:600;">
+Correct Item Required
+</label>
+
+<input
+type="text"
+name="correct_item"
+required
+
+placeholder="Example: Apple"
+
+style="
+width:100%;
+padding:12px;
+margin-top:6px;
+margin-bottom:16px;
+border:1px solid #cbd5e1;
+border-radius:10px;
+outline:none;
+">
+
+<!-- DELIVERY BOY -->
+
+<label style="font-weight:600;">
+Assign Delivery Boy
+</label>
+
+<select
+name="delivery_boy_id"
+id="replacementDeliveryBoy"
+
+style="
+width:100%;
+padding:12px;
+margin-top:6px;
+margin-bottom:20px;
+border:1px solid #cbd5e1;
+border-radius:10px;
+outline:none;
+">
+
+</select>
+
+<!-- BUTTONS -->
+
+<div style="
+display:flex;
+gap:10px;
+">
+
+<button
+type="submit"
+
+style="
+flex:1;
+padding:12px;
+background:#7c3aed;
+border:none;
+border-radius:10px;
+color:white;
+font-weight:bold;
+cursor:pointer;
+">
+
+✅ Create Replacement
+
+</button>
+
+<button
+type="button"
+onclick="closeReplacementForm()"
+
+style="
+flex:1;
+padding:12px;
+background:#64748b;
+border:none;
+border-radius:10px;
+color:white;
+font-weight:bold;
+cursor:pointer;
+">
+
+Cancel
+
+</button>
+
+</div>
+
+</form>
+
+</div>
+
+</div>
+
+
+</body>
+</html>
